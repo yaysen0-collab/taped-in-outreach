@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       command:
-        description: "doctor | preview | verify | run | sync-replies"
+        description: "doctor | preview | verify | test-send | run | sync-replies"
         default: "doctor"
         required: true
 
@@ -55,6 +55,7 @@ jobs:
           case "$CMD" in
             run|verify) python -m outreach "$CMD" --live ;;
             doctor)     python -m outreach doctor --connect ;;
+            test-send)  python -m outreach test-send --live ;;  # ONE email to TEST_RECIPIENT secret (or FROM_EMAIL)
             *)          python -m outreach "$CMD" ;;
           esac
       # No log artifact upload: logs/ holds contact addresses and this repo is public.
