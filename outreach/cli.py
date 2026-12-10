@@ -116,6 +116,17 @@ def followup_due(s: Settings, row: st.Row, now: datetime) -> tuple[bool, str]:
 
 
 # --------------------------------------------------------------------------- doctor
+def _hint(e: Exception) -> str:
+    name = type(e).__name__
+    if name == "SpreadsheetNotFound":
+        return "(sheet not shared with the service account as Editor, or wrong SHEET_ID)"
+    if name == "APIError" and "has not been used" in str(e):
+        return "(enable Google Sheets API in the service account's Cloud project)"
+    if "AUTHENTICATIONFAILED" in str(e) or "Username and Password not accepted" in str(e) or "unexpectedly closed" in str(e):
+        return "(app password must be created while signed in as SMTP_USER; check SMTP_USER and SMTP_PASSWORD)"
+    return ""
+
+
 def cmd_doctor(s: Settings, args) -> int:
     checks: list[dns_checks.Check] = []
     C = dns_checks.Check
@@ -148,7 +159,7 @@ def cmd_doctor(s: Settings, args) -> int:
         missing = store.missing_columns()
         checks.append(C("store", "PASS", f"{s.store_backend}: {len(rows)} contacts" + (f", added columns {missing}" if missing else "")))
     except Exception as e:
-        checks.append(C("store", "FAIL", f"{s.store_backend}: {e}"))
+        checks.append(C("store", "FAIL", f"{s.store_backend}: {type(e).__name__}: {e} {_hint(e)}".rstrip()))
 
     if args.connect:
         try:
@@ -156,14 +167,14 @@ def cmd_doctor(s: Settings, args) -> int:
                 pass
             checks.append(C("SMTP login", "PASS", f"{s.smtp_user}@{s.smtp_host}"))
         except Exception as e:
-            checks.append(C("SMTP login", "FAIL", str(e)))
+            checks.append(C("SMTP login", "FAIL", f"{type(e).__name__}: {e} {_hint(e)}".rstrip()))
         try:
             from .replies import ReplyChecker
             with ReplyChecker(s):
                 pass
             checks.append(C("IMAP login", "PASS", s.imap_host))
         except Exception as e:
-            checks.append(C("IMAP login", "FAIL", str(e)))
+            checks.append(C("IMAP login", "FAIL", f"{type(e).__name__}: {e} {_hint(e)}".rstrip()))
 
     width = max(len(c.name) for c in checks)
     for c in checks:

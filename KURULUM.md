@@ -54,8 +54,8 @@ Gmail'de maili aç, ⋮ menüsünden **Orijinali göster**'e tıkla. SPF, DKIM v
 ## 7. Otomatik çalıştırma (GitHub Actions, public repo = ücretsiz)
 Repo **public** olduğu için Actions ücretsiz. Kod, tablo ID'si ve şifreler repoda **yok**; hepsi GitHub'ın Secrets/Variables bölümünde duruyor. Bunlar public repolarda da gizli kalır.
 
-- **Secrets:** `SMTP_PASSWORD`, `HUNTER_API_KEY`, `GOOGLE_SERVICE_ACCOUNT_JSON_B64`
-- **Variables:** `SHEET_ID`, `SHEET_TAB` (`Outreach`), `FROM_NAME`, `FROM_EMAIL`, `SMTP_USER`, `WARMUP_START_DATE`. Hazır olunca `DRY_RUN=false` ekle.
+- **Secrets** (loglarda `***` görünür): `SMTP_PASSWORD`, `HUNTER_API_KEY`, `GOOGLE_SERVICE_ACCOUNT_JSON_B64`, `SHEET_ID`, `FROM_EMAIL`, `SMTP_USER`; isteğe bağlı olarak `TEST_RECIPIENT` ve `REPLY_TO`
+- **Variables** (loglarda **açık** görünür, içlerine kimlik bilgisi koyma): `SHEET_TAB` (`Outreach`), `FROM_NAME`, `WARMUP_START_DATE`, `MAX_PER_DAY`. Hazır olunca `DRY_RUN=false` ekle.
 
 Public repolarda **Actions logları herkese açıktır**. Bu yüzden workflow `REDACT_OUTPUT=true` ile çalışır: loglarda kişi adı, mail adresi ve mail içeriği görünmez (ör. `m***@l***.com`, `row 5`). Ayrıntıları görmek için Google Sheet'teki `status` ve `last_error` sütunlarına bak.
 

@@ -27,16 +27,18 @@ jobs:
       STORE_BACKEND: sheets
       # Public repo: Actions logs are public. Never print contact names, addresses or email bodies.
       REDACT_OUTPUT: "true"
-      SHEET_ID: ${{ vars.SHEET_ID }}
+      # Anything identifying (sheet id, addresses) comes from SECRETS: on a public repo,
+      # the env block below is printed in the public log and only secrets are masked (***).
+      SHEET_ID: ${{ secrets.SHEET_ID }}
       SHEET_TAB: ${{ vars.SHEET_TAB || 'Outreach' }}
       FROM_NAME: ${{ vars.FROM_NAME }}
-      FROM_EMAIL: ${{ vars.FROM_EMAIL }}
+      FROM_EMAIL: ${{ secrets.FROM_EMAIL }}
       # Login account when FROM_EMAIL is an alias (log in with the primary address, send as the alias)
-      SMTP_USER: ${{ vars.SMTP_USER }}
-      REPLY_TO: ${{ vars.REPLY_TO }}
+      SMTP_USER: ${{ secrets.SMTP_USER }}
+      REPLY_TO: ${{ secrets.REPLY_TO }}
       MAX_PER_DAY: ${{ vars.MAX_PER_DAY || '15' }}
       WARMUP_START_DATE: ${{ vars.WARMUP_START_DATE }}
-      TEST_RECIPIENT: ${{ vars.TEST_RECIPIENT }}
+      TEST_RECIPIENT: ${{ secrets.TEST_RECIPIENT }}
       HUNTER_API_KEY: ${{ secrets.HUNTER_API_KEY }}
       SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
       GOOGLE_SERVICE_ACCOUNT_JSON_B64: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON_B64 }}
