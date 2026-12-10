@@ -118,6 +118,11 @@ def followup_due(s: Settings, row: st.Row, now: datetime) -> tuple[bool, str]:
 # --------------------------------------------------------------------------- doctor
 def _hint(e: Exception) -> str:
     name = type(e).__name__
+    cause = str(e.__cause__ or "")
+    if "SERVICE_DISABLED" in cause or "has not been used" in cause:
+        return "(enable Google Sheets API in the service account's Cloud project)"
+    if name == "PermissionError":
+        return "(share the sheet with the service account as Editor)"
     if name == "SpreadsheetNotFound":
         return "(sheet not shared with the service account as Editor, or wrong SHEET_ID)"
     if name == "APIError" and "has not been used" in str(e):
@@ -159,7 +164,8 @@ def cmd_doctor(s: Settings, args) -> int:
         missing = store.missing_columns()
         checks.append(C("store", "PASS", f"{s.store_backend}: {len(rows)} contacts" + (f", added columns {missing}" if missing else "")))
     except Exception as e:
-        checks.append(C("store", "FAIL", f"{s.store_backend}: {type(e).__name__}: {e} {_hint(e)}".rstrip()))
+        cause = f" <- {type(e.__cause__).__name__}: {e.__cause__}" if e.__cause__ else ""
+        checks.append(C("store", "FAIL", f"{s.store_backend}: {type(e).__name__}: {e}{cause} {_hint(e)}"[:600].rstrip()))
 
     if args.connect:
         try:
