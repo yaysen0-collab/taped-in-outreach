@@ -1,0 +1,15 @@
+Subject: one question about your focus ritual
+
+{{greeting}},
+
+{{personal_line}}
+
+I'm building Taped In (modagir.app), an app that turns the daily focus rituals of people who do great work into one-tap focus sessions.
+
+One question, if you have 30 seconds: what's the one rule or ritual that gets you into deep focus?
+
+A one-line reply is perfect. With your OK, I'd love to feature it in Taped In, credited to you.
+
+{{signature}}
+
+P.S. If this isn't for you, just reply "no" and I won't follow up.

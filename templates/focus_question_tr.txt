@@ -1,0 +1,15 @@
+Subject: odaklanma ritüelinizle ilgili tek bir soru
+
+{{greeting}},
+
+{{personal_line}}
+
+Moda Gir (modagir.app) adında bir uygulama geliştiriyorum: alanında iz bırakan insanların günlük odaklanma ritüellerini tek dokunuşla başlatılabilen odak seanslarına dönüştürüyor.
+
+30 saniyeniz varsa tek bir sorum var: Sizi derin odaklanmaya sokan tek kural ya da ritüel nedir?
+
+Tek satırlık bir yanıt bile yeterli. İzin verirseniz yanıtınızı adınızla birlikte Moda Gir'de paylaşmak isterim.
+
+{{signature}}
+
+Not: Size uygun değilse "hayır" yazmanız yeterli, tekrar yazmam.

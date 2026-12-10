@@ -1,0 +1,7 @@
+Subject: (unused; follow-ups reuse the thread subject)
+
+{{greeting}},
+
+Gözden kaçmış olabilir diye tekrar yazıyorum. Tek satırlık bir yanıt bile çok değerli olur.
+
+{{signature}}

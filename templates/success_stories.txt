@@ -1,0 +1,15 @@
+Subject: a short feature in Success Stories?
+
+{{greeting}},
+
+{{personal_line}}
+
+We're launching Success Stories, a digital magazine series from Taped In about how people who build great things structure their days and protect their focus.
+
+Would you be open to a short contribution? It can be as light as 3 written answers (about 10 minutes) or a 15-minute call, whichever is easier for you.
+
+If yes, I'll send the questions over.
+
+{{signature}}
+
+P.S. If the timing is wrong, just reply "no" and I won't follow up.
