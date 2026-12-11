@@ -1,5 +1,7 @@
 # Taped In · Success Stories outreach
 
+> **Only need email verification?** See [`apps-script/`](apps-script/KURULUM.md): a menu inside Google Sheets that verifies selected addresses with Hunter.io. No server, no sending.
+
 Small, personal, plain-text outreach (10–20 emails a day) sent from your real Google Workspace
 mailbox. Each email lands at 09:00–10:30 in the recipient's local time. Your Google Sheet holds
 the state of every contact.
