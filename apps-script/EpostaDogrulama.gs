@@ -59,6 +59,7 @@ function onOpen() {
   SpreadsheetApp.getUi()
     .createMenu('✉️ E-posta Doğrulama')
     .addItem('Seçili hücreleri doğrula', 'verifySelection')
+    .addItem('Adres Bul sekmesini çalıştır (Hunter)', 'findAddresses')
     .addItem('Kalan kredilerimi göster', 'showCredits')
     .addSeparator()
     .addItem('Reoon API anahtarını ayarla', 'setReoonKey')
@@ -323,7 +324,8 @@ function showCredits() {
       const res = UrlFetchApp.fetch(HUNTER_BASE + '/account?api_key=' + encodeURIComponent(keys.hunter), { muteHttpExceptions: true });
       const d = (JSON.parse(res.getContentText()).data) || {};
       const v = (d.requests && d.requests.verifications) || {};
-      lines.push('Hunter: bu ay ' + v.used + ' / ' + v.available + ' doğrulama kullanıldı' + (d.reset_date ? ' (yenilenme: ' + d.reset_date + ')' : ''));
+      const sr = (d.requests && d.requests.searches) || {};
+      lines.push('Hunter: bu ay ' + v.used + ' / ' + v.available + ' doğrulama, ' + sr.used + ' / ' + sr.available + ' adres bulma kullanıldı' + (d.reset_date ? ' (yenilenme: ' + d.reset_date + ')' : ''));
     } catch (e) {
       lines.push('Hunter: bilgi alınamadı (' + e.message + ')');
     }
@@ -331,6 +333,118 @@ function showCredits() {
     lines.push('Hunter: anahtar girilmemiş');
   }
   ui.alert('Kalan krediler', lines.join('\n'), ui.ButtonSet.OK);
+}
+
+// ------------------------------------------------------------------ adres bulma (Hunter Email Finder)
+const FINDER_SHEET_NAME = 'Adres Bul';
+const FINDER_HEADERS = ['Ad Soyad', 'Şirket / Web sitesi', 'E-posta', 'Güven', 'Kaynak', 'Durum', 'Tarih'];
+const FINDER_MAX_PER_RUN = 15;
+const FINDER_MIN_SCORE = 70;
+const TITLES = ['prof.', 'prof', 'dr.', 'dr', 'doç.', 'doc.', 'doç', 'assoc.', 'asst.', 'yrd.', 'öğr.', 'gör.', 'uzm.', 'av.', 'mr.', 'mrs.', 'ms.', 'sir'];
+
+function findAddresses() {
+  const ui = SpreadsheetApp.getUi();
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sheet = ss.getSheetByName(FINDER_SHEET_NAME);
+  if (!sheet) {
+    sheet = ss.insertSheet(FINDER_SHEET_NAME, ss.getSheets().length);
+    sheet.getRange(1, 1, 1, FINDER_HEADERS.length).setValues([FINDER_HEADERS]).setFontWeight('bold');
+    sheet.setFrozenRows(1);
+    ui.alert('"' + FINDER_SHEET_NAME + '" sekmesi oluşturuldu.\n\nA sütununa ad soyad, B sütununa şirket adı ya da web sitesi yaz (ör. fortelabs.com), sonra bu menüyü tekrar çalıştır.\nE-posta sütunu dolu satırlar atlanır.');
+    return;
+  }
+  const key = getKeys_().hunter;
+  if (!key) {
+    ui.alert('Adres bulmak için önce menüden "Hunter API anahtarını ayarla"yı seç.');
+    return;
+  }
+  const last = sheet.getLastRow();
+  if (last < 2) {
+    ui.alert('"' + FINDER_SHEET_NAME + '" sekmesinde satır yok. A: ad soyad, B: şirket / web sitesi.');
+    return;
+  }
+  const rows = sheet.getRange(2, 1, last - 1, FINDER_HEADERS.length).getValues();
+  let done = 0, found = 0, notFound = 0, skipped = 0;
+  let stopReason = '';
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    const name = String(row[0] || '').trim();
+    const org = String(row[1] || '').trim();
+    if (!name || !org || String(row[2] || '').trim() || String(row[5] || '').trim()) { skipped++; continue; }
+    if (done >= FINDER_MAX_PER_RUN) {
+      stopReason = 'Bir seferde en fazla ' + FINDER_MAX_PER_RUN + ' kişi aranır; kalanlar için tekrar çalıştır.';
+      break;
+    }
+    let r;
+    try {
+      r = hunterFind_(key, name, org);
+    } catch (e) {
+      stopReason = 'Hunter: ' + e.message;
+      break;
+    }
+    done++;
+    const out = row.slice();
+    out[6] = new Date();
+    if (r.email) {
+      found++;
+      out[2] = r.email;
+      out[3] = r.score;
+      out[4] = r.source || 'Hunter (tahmin)';
+      out[5] = r.score >= FINDER_MIN_SCORE ? 'Bulundu (Hunter)' : 'Düşük güven: göndermeden doğrula';
+    } else {
+      notFound++;
+      out[5] = 'Bulunamadı (Hunter)';
+    }
+    sheet.getRange(i + 2, 1, 1, FINDER_HEADERS.length).setValues([out]);
+  }
+  ui.alert('Adres bulma sonucu',
+    'Bulunan: ' + found + ' · Bulunamayan: ' + notFound + ' · Atlanan (dolu ya da daha önce aranmış): ' + skipped +
+    (stopReason ? '\n\n' + stopReason : '') +
+    '\n\nGöndermeden önce E-posta sütununu seçip "Seçili hücreleri doğrula"yı çalıştır.' +
+    '\nBir satırı yeniden aratmak için Durum hücresini boşalt.',
+    ui.ButtonSet.OK);
+}
+
+// "Prof. Dr. Cem Say" -> {first: 'Cem', last: 'Say'}
+function splitName_(full) {
+  const parts = String(full).replace(/\(.*?\)/g, ' ').split(/\s+/).filter(function (w) {
+    return w && TITLES.indexOf(w.toLowerCase()) === -1;
+  });
+  if (!parts.length) return { first: '', last: '' };
+  return { first: parts[0], last: parts.length > 1 ? parts[parts.length - 1] : '' };
+}
+
+// "https://www.FORTELABS.com/about" -> "fortelabs.com"; şirket adıysa boş döner
+function asDomain_(org) {
+  const v = String(org).trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').split('/')[0];
+  return /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(v) ? v : '';
+}
+
+function hunterFind_(key, fullName, org) {
+  const n = splitName_(fullName);
+  const domain = asDomain_(org);
+  let url = HUNTER_BASE + '/email-finder?api_key=' + encodeURIComponent(key) +
+    (domain ? '&domain=' + encodeURIComponent(domain) : '&company=' + encodeURIComponent(org));
+  url += n.last ? '&first_name=' + encodeURIComponent(n.first) + '&last_name=' + encodeURIComponent(n.last)
+                : '&full_name=' + encodeURIComponent(fullName);
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const res = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
+    const code = res.getResponseCode();
+    if (code === 429 || code === 202) {
+      Utilities.sleep(2000 * (attempt + 1));
+      continue;
+    }
+    let body = {};
+    try { body = JSON.parse(res.getContentText()); } catch (e) { body = {}; }
+    if (code === 401) throw new Error('API anahtarı geçersiz; menüden yeniden gir.');
+    if (code === 402 || code === 403) throw new Error('arama kredin bitmiş ya da hesap kısıtlı (' + errText_(body) + ')');
+    if (code === 404 || code === 400 || code === 451) return { email: '', score: '' }; // kişi/şirket bulunamadı
+    if (code >= 400) throw new Error('hata (' + code + '): ' + errText_(body));
+    const d = body.data || {};
+    const src = (d.sources || [])[0];
+    return { email: d.email || '', score: d.score || 0, source: src ? (src.uri || src.domain || '') : '' };
+  }
+  throw new Error('şu an cevap vermiyor; birkaç dakika sonra tekrar dene.');
 }
 
 // ------------------------------------------------------------------ kayıt sekmesi

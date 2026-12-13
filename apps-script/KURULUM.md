@@ -24,3 +24,14 @@ Sonuç hücre notunda (köşedeki üçgen) ve **Doğrulama Kayıtları** sekmesi
 ✅ Geçerli · ⚠️ Genel adres / Riskli / Webmail / Kutu dolu · ❔ Bilinmiyor · ❌ Geçersiz / Domain mail almıyor / Hatalı yazım.
 
 **Kalan kredilerimi göster** iki servisin kalan kredisini gösterir.
+
+## Adres bulma (Adres Bul sekmesi)
+1. Menüden **Adres Bul sekmesini çalıştır (Hunter)**: ilk seferde **Adres Bul** sekmesi oluşur.
+2. **A:** ad soyad (unvanlar sorun değil: "Prof. Dr. Cem Say"), **B:** şirket adı ya da web sitesi (ör. `fortelabs.com`; web sitesi daha isabetli).
+3. Menüyü tekrar çalıştır: **E-posta** sütunu boş satırlar Hunter ile doldurulur (Güven, Kaynak, Durum).
+   - Güven 70'in altındaysa Durum "Düşük güven: göndermeden doğrula" olur.
+   - "Bulunamadı" satırları tekrar aranmaz (kredi harcamaz). Yeniden aratmak için Durum hücresini boşalt.
+4. Göndermeden önce **E-posta** sütununu seç > **Seçili hücreleri doğrula**.
+
+Hunter ücretsiz planda ayda 50 adres bulma hakkı var; bir seferde en fazla 15 kişi aranır.
+Claude'un webde bulduğu adresleri de bu sekmeye yapıştırabilirsin (A: ad soyad, B: site, C: e-posta, E: kaynak linki).

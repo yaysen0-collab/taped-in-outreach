@@ -5,7 +5,7 @@ const vm = require('vm');
 const assert = require('assert');
 
 // Fake services. dns: domain -> 'mx' | 'a' | 'nx'; reoon/hunter: (email) -> {code, body}
-function makeEnv({ grid, dns = {}, reoon, hunter, keys = { REOON_API_KEY: 'r1', HUNTER_API_KEY: 'h1' }, log = null }) {
+function makeEnv({ grid, dns = {}, reoon, hunter, finder = () => ({ code: 200, body: { data: {} } }), finderRows = null, keys = { REOON_API_KEY: 'r1', HUNTER_API_KEY: 'h1' }, log = null }) {
   const alerts = [];
   const notes = {};
   const sheets = {};
@@ -33,6 +33,7 @@ function makeEnv({ grid, dns = {}, reoon, hunter, keys = { REOON_API_KEY: 'r1', 
   }
   const main = makeSheet('Lider Takip', grid);
   if (log) makeSheet('Doğrulama Kayıtları', log);
+  if (finderRows) makeSheet('Adres Bul', finderRows);
   const range = {
     getSheet: () => main,
     getDisplayValues: () => grid,
@@ -70,6 +71,11 @@ function makeEnv({ grid, dns = {}, reoon, hunter, keys = { REOON_API_KEY: 'r1', 
         }
         if (url.startsWith('https://emailverifier.reoon.com/api/v1/verify')) { calls.reoon++; return reply(reoon(q('email'))); }
         if (url.startsWith('https://api.hunter.io/v2/email-verifier')) { calls.hunter++; return reply(hunter(q('email'))); }
+        if (url.startsWith('https://api.hunter.io/v2/email-finder')) {
+          calls.finder = (calls.finder || 0) + 1;
+          calls.finderUrls = (calls.finderUrls || []).concat(url);
+          return reply(finder({ domain: q('domain'), company: q('company'), first: q('first_name'), last: q('last_name') }));
+        }
         throw new Error('unexpected url ' + url);
       },
     },
@@ -195,6 +201,61 @@ const hunterOk = () => ({ code: 200, body: { data: { status: 'valid', score: 90 
   env.ctx.verifySelection();
   assert.strictEqual(env.calls.reoon + env.calls.hunter + env.calls.dns, 0);
   assert.ok(env.alerts[0].includes('API anahtarını ayarla'));
+}
+
+// 10) finder: creates the tab on first run, then fills only empty rows; titles stripped; domain vs company
+{
+  const env0 = makeEnv({ grid: [['x']], reoon: reoonOk, hunter: hunterOk });
+  env0.ctx.findAddresses();
+  assert.strictEqual(JSON.stringify(env0.sheets['Adres Bul'].data[0]), JSON.stringify(['Ad Soyad', 'Şirket / Web sitesi', 'E-posta', 'Güven', 'Kaynak', 'Durum', 'Tarih']));
+  assert.ok(env0.alerts[0].includes('oluşturuldu'));
+
+  const rows = [
+    ['Ad Soyad', 'Şirket / Web sitesi', 'E-posta', 'Güven', 'Kaynak', 'Durum', 'Tarih'],
+    ['Tiago Forte', 'https://www.fortelabs.com/about', '', '', '', '', ''],
+    ['Prof. Dr. Cem Say', 'Boğaziçi Üniversitesi', '', '', '', '', ''],
+    ['Ryan Holiday', 'ryanholiday.net', 'ryan@ryanholiday.net', '', 'resmi site', 'Web\'de bulundu', ''],
+    ['Nobody Here', 'unknown.org', '', '', '', '', ''],
+    ['Low Score', 'lowco.com', '', '', '', '', ''],
+  ];
+  const env = makeEnv({
+    grid: [['x']], finderRows: rows, reoon: reoonOk, hunter: hunterOk,
+    finder: (p) => {
+      if (p.domain === 'fortelabs.com') return { code: 200, body: { data: { email: 'tiago@fortelabs.com', score: 96, sources: [{ uri: 'https://fortelabs.com/team' }] } } };
+      if (p.company === 'Boğaziçi Üniversitesi') return { code: 200, body: { data: { email: 'cem.say@bogazici.edu.tr', score: 88, sources: [] } } };
+      if (p.domain === 'lowco.com') return { code: 200, body: { data: { email: 'l@lowco.com', score: 40 } } };
+      return { code: 404, body: { errors: [{ details: 'No result' }] } };
+    },
+  });
+  env.ctx.findAddresses();
+  const d = env.sheets['Adres Bul'].data;
+  assert.strictEqual(env.calls.finder, 4, 'filled row (Ryan) skipped');
+  assert.ok(env.calls.finderUrls.some((u) => u.includes('first_name=Cem') && u.includes('last_name=Say') && u.includes('company=')), 'titles stripped, company used');
+  assert.ok(env.calls.finderUrls.some((u) => u.includes('domain=fortelabs.com')), 'URL cleaned to domain');
+  assert.strictEqual(d[1][2], 'tiago@fortelabs.com');
+  assert.strictEqual(d[1][4], 'https://fortelabs.com/team');
+  assert.strictEqual(d[1][5], 'Bulundu (Hunter)');
+  assert.strictEqual(d[2][2], 'cem.say@bogazici.edu.tr');
+  assert.strictEqual(d[2][4], 'Hunter (tahmin)');
+  assert.strictEqual(d[3][2], 'ryan@ryanholiday.net', 'pasted row untouched');
+  assert.strictEqual(d[4][5], 'Bulunamadı (Hunter)');
+  assert.ok(d[5][5].startsWith('Düşük güven'));
+  assert.ok(env.alerts[0].includes('Bulunan: 3 · Bulunamayan: 1'), env.alerts[0]);
+
+  // re-run: nothing left to search (not-found rows are not re-spent)
+  env.ctx.findAddresses();
+  assert.strictEqual(env.calls.finder, 4);
+}
+
+// 11) finder stops cleanly when out of searches
+{
+  const rows = [['Ad Soyad', 'Şirket / Web sitesi', 'E-posta', 'Güven', 'Kaynak', 'Durum', 'Tarih'], ['A B', 'a.com', '', '', '', '', ''], ['C D', 'c.com', '', '', '', '', '']];
+  const env = makeEnv({ grid: [['x']], finderRows: rows, reoon: reoonOk, hunter: hunterOk,
+    finder: () => ({ code: 403, body: { errors: [{ details: 'You have reached your monthly quota' }] } }) });
+  env.ctx.findAddresses();
+  assert.strictEqual(env.calls.finder, 1);
+  assert.strictEqual(rows[1][5], '');
+  assert.ok(env.alerts[0].includes('monthly quota'));
 }
 
 console.log('all apps-script tests passed');
